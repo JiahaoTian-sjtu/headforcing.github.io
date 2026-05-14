@@ -1,0 +1,1230 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="description" content="Head Forcing: Long Autoregressive Video Generation via Head Heterogeneity">
+  <meta property="og:title" content="Head Forcing: Long Autoregressive Video Generation via Head Heterogeneity"/>
+  <meta property="og:description" content="A training-free framework that leverages attention head heterogeneity for minute-level autoregressive video generation"/>
+  <meta property="og:url" content="https://headforcing.github.io"/>
+  <meta property="og:image" content="static/images/head_forcing_banner.png" />
+  <meta property="og:image:width" content="1200"/>
+  <meta property="og:image:height" content="630"/>
+
+  <meta name="twitter:title" content="Head Forcing: Long Autoregressive Video Generation via Head Heterogeneity">
+  <meta name="twitter:description" content="A training-free framework that leverages attention head heterogeneity for minute-level autoregressive video generation">
+  <meta name="twitter:image" content="static/images/head_forcing_banner.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="keywords" content="autoregressive video generation, long video generation, KV cache, attention heads, Head Forcing, training-free, video diffusion">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <title>Head Forcing: Long Autoregressive Video Generation via Head Heterogeneity</title>
+  <link rel="icon" type="image/x-icon" href="static/images/favicon.png">
+  <link href="https://fonts.googleapis.com/css?family=Google+Sans|Noto+Sans|Castoro|Montserrat:400,700,900|Quicksand:400,700|Nunito:400,700,900|Poppins:400,600,700,900"
+  rel="stylesheet">
+
+  <link rel="stylesheet" href="static/css/bulma.min.css">
+  <link rel="stylesheet" href="static/css/bulma-carousel.min.css">
+  <link rel="stylesheet" href="static/css/bulma-slider.min.css">
+  <link rel="stylesheet" href="static/css/fontawesome.all.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/jpswalsh/academicons@1/css/academicons.min.css">
+  <link rel="stylesheet" href="static/css/index.css">
+  
+  <style>
+    :root {
+      --hf-primary: #e84118;
+      --hf-secondary: #0097e6;
+      --hf-accent: #8c7ae6;
+      --hf-dark: #2f3640;
+      --hf-gradient-start: #e84118;
+      --hf-gradient-mid: #e67e22;
+      --hf-gradient-end: #f39c12;
+    }
+
+    .gradient-text {
+      font-weight: 900;
+      background: linear-gradient(135deg, var(--hf-gradient-start) 0%, var(--hf-gradient-mid) 50%, var(--hf-gradient-end) 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      display: inline;
+      text-shadow: 3px 3px 1px rgba(0, 0, 0, 0.05);
+      font-size: 4rem;
+      font-family: 'Poppins', 'Noto Sans', sans-serif;
+    }
+
+    .gradient-text-inline {
+      font-weight: 700;
+      background: linear-gradient(135deg, var(--hf-gradient-start) 0%, var(--hf-gradient-mid) 50%, var(--hf-gradient-end) 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      display: inline;
+    }
+
+    .publication-title h1 {
+      margin-bottom: 0.5rem;
+      font-size: 3.5rem;
+    }
+    
+    .publication-title h2 {
+      margin-top: 0.5rem;
+      line-height: 1.4;
+      font-size: 1.8rem;
+    }
+
+    .venue-badge {
+      display: inline-block;
+      margin-top: 0.8rem;
+      padding: 0.35rem 1.4rem;
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: #fff;
+      background: linear-gradient(135deg, var(--hf-gradient-start) 0%, var(--hf-gradient-end) 100%);
+      border-radius: 2rem;
+      letter-spacing: 0.03em;
+      box-shadow: 0 2px 12px rgba(232, 65, 24, 0.3);
+    }
+
+    .hero.teaser video {
+      width: 90%;
+      height: auto;
+      min-height: 400px;
+      max-height: 700px;
+      object-fit: contain;
+      display: block;
+      margin: 0 auto;
+      border-radius: 12px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12);
+    }
+
+    .head-type-local {
+      font-weight: bold;
+      background: linear-gradient(180deg, #00b894 0%, #00cec9 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      display: inline;
+    }
+
+    .head-type-anchor {
+      font-weight: bold;
+      background: linear-gradient(180deg, #6c5ce7 0%, #a29bfe 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      display: inline;
+    }
+
+    .head-type-memory {
+      font-weight: bold;
+      background: linear-gradient(180deg, #e84118 0%, #e67e22 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      display: inline;
+    }
+
+    .method-figure img {
+      border-radius: 8px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+    }
+
+    .comparison-container {
+      background: #fff;
+      border-radius: 12px;
+      padding: 1rem;
+      box-shadow: 0 2px 16px rgba(0, 0, 0, 0.06);
+      margin: 1.5rem 0;
+    }
+
+    .comparison-container video {
+      border-radius: 8px;
+    }
+
+    .key-finding {
+      display: flex;
+      align-items: flex-start;
+      gap: 1rem;
+      padding: 1.2rem 1.5rem;
+      margin: 0.8rem 0;
+      border-radius: 10px;
+      background: linear-gradient(135deg, rgba(232, 65, 24, 0.04), rgba(243, 156, 18, 0.04));
+      border-left: 4px solid var(--hf-primary);
+    }
+
+    .key-finding .finding-icon {
+      font-size: 1.5rem;
+      min-width: 2rem;
+      text-align: center;
+    }
+
+    .key-finding .finding-text {
+      font-size: 1rem;
+      line-height: 1.6;
+    }
+
+    .head-type-card {
+      background: #fff;
+      border-radius: 12px;
+      padding: 1.5rem;
+      box-shadow: 0 2px 16px rgba(0, 0, 0, 0.06);
+      text-align: center;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .head-type-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+    }
+
+    .head-type-card .card-icon {
+      font-size: 2.5rem;
+      margin-bottom: 0.8rem;
+    }
+
+    .head-type-card .card-title {
+      font-weight: 700;
+      font-size: 1.1rem;
+      margin-bottom: 0.5rem;
+    }
+
+    .head-type-card .card-desc {
+      font-size: 0.92rem;
+      color: #666;
+      line-height: 1.5;
+    }
+
+    .results-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 1.5rem 0;
+      font-size: 0.9rem;
+    }
+
+    .results-table th {
+      background: linear-gradient(135deg, var(--hf-gradient-start) 0%, var(--hf-gradient-end) 100%);
+      color: white;
+      padding: 0.7rem 0.6rem;
+      text-align: center;
+      font-weight: 600;
+    }
+
+    .results-table td {
+      padding: 0.55rem 0.6rem;
+      text-align: center;
+      border-bottom: 1px solid #eee;
+    }
+
+    .results-table tr:nth-child(even) {
+      background-color: #fafafa;
+    }
+
+    .results-table .best-score {
+      font-weight: 700;
+      color: var(--hf-primary);
+    }
+
+    .results-table .ours-row {
+      background-color: rgba(232, 65, 24, 0.06) !important;
+      font-weight: 600;
+    }
+
+    .results-table .section-header td {
+      background-color: #f0f0f0;
+      font-weight: 700;
+      text-align: left;
+      padding-left: 1rem;
+      font-size: 0.85rem;
+      color: #555;
+    }
+
+    .bibtex-section pre {
+      background: var(--hf-dark);
+      border-radius: 10px;
+      padding: 1.5rem;
+      overflow-x: auto;
+    }
+
+    .bibtex-section code {
+      color: #f5f6fa;
+      font-size: 0.9rem;
+    }
+
+    section.hero.is-light {
+      background-color: #f8f9fa;
+    }
+
+    .video-grid-item {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+      border-radius: 10px;
+      box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+    }
+
+    .video-grid-item video {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    .video-grid-item .video-prompt {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      padding: 0.8rem 1rem;
+      background: linear-gradient(transparent 0%, rgba(0,0,0,0.75) 100%);
+      color: #fff;
+      font-size: 0.82rem;
+      line-height: 1.45;
+      font-weight: 500;
+      opacity: 0;
+      transform: translateY(8px);
+      transition: opacity 0.3s ease, transform 0.3s ease;
+      pointer-events: none;
+    }
+
+    .video-grid-item:hover .video-prompt {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .video-grid-item .prompt-icon {
+      display: inline-block;
+      margin-right: 0.35rem;
+      font-size: 0.9rem;
+    }
+
+    /* ===== Multi-prompt stage display ===== */
+    .multi-prompt-display {
+      background: #fff;
+      border-radius: 10px;
+      padding: 0.9rem 1.1rem;
+      margin-top: 0.6rem;
+      box-shadow: 0 1px 6px rgba(0, 0, 0, 0.05);
+      font-size: 0.84rem;
+      line-height: 1.5;
+      color: #444;
+      max-height: 9.5rem;
+      overflow-y: auto;
+    }
+
+    .multi-prompt-display .prompt-stage {
+      display: block;
+      padding: 0.2rem 0;
+    }
+
+    .multi-prompt-display .stage-tag {
+      display: inline-block;
+      min-width: 3.2rem;
+      padding: 0.05rem 0.45rem;
+      margin-right: 0.5rem;
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: #fff;
+      background: linear-gradient(135deg, var(--hf-gradient-start) 0%, var(--hf-gradient-end) 100%);
+      border-radius: 0.7rem;
+      text-align: center;
+      vertical-align: middle;
+    }
+
+    /* ===== Ultra-long showcase ===== */
+    .ultralong-showcase {
+      background: linear-gradient(135deg, rgba(232, 65, 24, 0.05), rgba(243, 156, 18, 0.05));
+      border-radius: 14px;
+      padding: 1.4rem;
+      margin-top: 1.5rem;
+      border: 1px solid rgba(232, 65, 24, 0.12);
+    }
+
+    .ultralong-showcase video {
+      width: 100%;
+      border-radius: 10px;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.12);
+    }
+
+    .ultralong-badge {
+      display: inline-block;
+      padding: 0.3rem 0.9rem;
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: #fff;
+      background: linear-gradient(135deg, var(--hf-gradient-start) 0%, var(--hf-gradient-end) 100%);
+      border-radius: 1rem;
+      letter-spacing: 0.04em;
+      margin-bottom: 0.6rem;
+    }
+
+    /* ===== Qualitative comparison tabs ===== */
+    .qual-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      justify-content: center;
+      margin: 1.2rem 0 1rem;
+    }
+
+    .qual-tab {
+      cursor: pointer;
+      padding: 0.45rem 1.1rem;
+      font-size: 0.92rem;
+      font-weight: 600;
+      color: #444;
+      background: #fff;
+      border: 1.5px solid #e2e2e2;
+      border-radius: 2rem;
+      transition: all 0.2s ease;
+      user-select: none;
+    }
+
+    .qual-tab:hover {
+      border-color: var(--hf-primary);
+      color: var(--hf-primary);
+    }
+
+    .qual-tab.is-active {
+      color: #fff;
+      background: linear-gradient(135deg, var(--hf-gradient-start) 0%, var(--hf-gradient-end) 100%);
+      border-color: transparent;
+      box-shadow: 0 2px 10px rgba(232, 65, 24, 0.3);
+    }
+
+    .qual-example {
+      display: none;
+    }
+
+    .qual-example.is-active {
+      display: block;
+    }
+
+    .qual-prompt {
+      background: #fff;
+      border-left: 4px solid var(--hf-primary);
+      border-radius: 6px;
+      padding: 0.85rem 1.1rem;
+      margin: 0.8rem 0 1rem;
+      font-size: 0.9rem;
+      line-height: 1.55;
+      color: #333;
+      box-shadow: 0 1px 6px rgba(0, 0, 0, 0.04);
+    }
+
+    .qual-prompt .prompt-label {
+      font-weight: 700;
+      color: var(--hf-primary);
+      margin-right: 0.4rem;
+    }
+
+    .qual-grid {
+      display: grid;
+      gap: 0.9rem;
+    }
+
+    .qual-grid-single {
+      grid-template-columns: repeat(4, 1fr);
+    }
+
+    .qual-grid-multi {
+      grid-template-columns: repeat(4, 1fr);
+    }
+
+    @media (max-width: 900px) {
+      .qual-grid-single,
+      .qual-grid-multi {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    .qual-method {
+      position: relative;
+      background: #fff;
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .qual-method:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
+    }
+
+    .qual-method video {
+      display: block;
+      width: 100%;
+      height: auto;
+      background: #000;
+    }
+
+    .qual-method-label {
+      padding: 0.45rem 0.6rem;
+      text-align: center;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: #555;
+      background: #fafafa;
+      border-top: 1px solid #eee;
+    }
+
+    .qual-method.is-ours {
+      box-shadow: 0 0 0 2px var(--hf-primary), 0 4px 14px rgba(232, 65, 24, 0.18);
+    }
+
+    .qual-method.is-ours .qual-method-label {
+      color: #fff;
+      background: linear-gradient(135deg, var(--hf-gradient-start) 0%, var(--hf-gradient-end) 100%);
+    }
+
+    .qual-section-title {
+      margin: 2.5rem 0 0.5rem !important;
+      font-weight: 800;
+    }
+
+    .qual-section-subtitle {
+      text-align: center;
+      color: #666;
+      font-size: 0.95rem;
+      margin-bottom: 0.6rem;
+    }
+  </style>
+
+  <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.5.1/jquery.min.js"></script>
+  <script defer src="static/js/fontawesome.all.min.js"></script>
+  <script src="static/js/bulma-carousel.min.js"></script>
+  <script src="static/js/bulma-slider.min.js"></script>
+  <script src="static/js/index.js"></script>
+
+  <script>
+    function activateQualExample(rootId, exampleNum) {
+      var root = document.getElementById(rootId);
+      if (!root) return;
+
+      var tabs = root.querySelectorAll('.qual-tab');
+      tabs.forEach(function (tab) {
+        tab.classList.toggle('is-active', tab.getAttribute('data-example') === String(exampleNum));
+      });
+
+      var examples = root.querySelectorAll('.qual-example');
+      examples.forEach(function (ex) {
+        var isActive = ex.getAttribute('data-example') === String(exampleNum);
+        ex.classList.toggle('is-active', isActive);
+        var videos = ex.querySelectorAll('video');
+        videos.forEach(function (v) {
+          if (isActive) {
+            // Lazy-load: assign source if not yet loaded, then play
+            if (!v.src && v.querySelector('source')) {
+              v.src = v.querySelector('source').getAttribute('src');
+            }
+            v.muted = true;
+            var p = v.play();
+            if (p && typeof p.catch === 'function') { p.catch(function () {}); }
+          } else {
+            v.pause();
+          }
+        });
+      });
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+      ['single-prompt-comparison', 'multi-prompt-comparison'].forEach(function (rootId) {
+        var root = document.getElementById(rootId);
+        if (!root) return;
+        root.querySelectorAll('.qual-tab').forEach(function (tab) {
+          tab.addEventListener('click', function () {
+            activateQualExample(rootId, tab.getAttribute('data-example'));
+          });
+        });
+        // Kick off the initial example so its videos start playing.
+        activateQualExample(rootId, '1');
+      });
+    });
+  </script>
+</head>
+<body>
+
+<!-- ======== Hero Section ======== -->
+<section class="hero">
+  <div class="hero-body">
+    <div class="container is-max-desktop">
+      <div class="columns is-centered">
+        <div class="column has-text-centered">
+          <div class="publication-title">
+            <h1 class="title is-1"><span class="gradient-text">Head Forcing</span></h1>
+            <h2 class="title is-3"><span style="font-weight: 600; color: #2f3640;">Long Autoregressive Video Generation<br>via Head Heterogeneity</span></h2>
+            <!-- venue badge hidden during review -->
+          </div>
+
+          <div class="is-size-5 publication-authors" style="margin-top: 1.2rem;">
+            <span class="author-block">
+              <a href="#" target="_blank">Jiahao Tian</a><sup>1</sup>,</span>
+            <span class="author-block">
+              <a href="#" target="_blank">Yiwei Wang</a><sup>2</sup>,</span>
+            <span class="author-block">
+              <a href="#" target="_blank">Gang Yu</a><sup>3</sup>,</span>
+            <span class="author-block">
+              <a href="#" target="_blank">Chi Zhang</a><sup>1*</sup></span>
+          </div>
+
+          <div class="is-size-6 publication-authors" style="margin-top: 0.5rem;">
+            <span class="author-block">
+              <strong><sup>1</sup>AGI Lab, Westlake University</strong> &nbsp;&nbsp;
+              <strong><sup>2</sup>University of California at Merced</strong> &nbsp;&nbsp;
+              <strong><sup>3</sup>StepFun</strong>
+            </span>
+            <br>
+            <span class="eql-cntrb"><small><sup>*</sup>Corresponding author</small></span>
+          </div>
+
+          <div class="column has-text-centered">
+            <div class="publication-links">
+
+              <!-- ArXiv Link -->
+              <span class="link-block">
+                <a href="#" target="_blank"
+                class="external-link button is-normal is-rounded is-dark">
+                <span class="icon">
+                  <i class="ai ai-arxiv"></i>
+                </span>
+                <span>arXiv</span>
+              </a>
+              </span>
+
+              <!-- Github Link -->
+              <span class="link-block">
+                <a href="#" target="_blank"
+                class="external-link button is-normal is-rounded is-dark">
+                <span class="icon">
+                  <i class="fab fa-github"></i>
+                </span>
+                <span>Code (Coming Soon)</span>
+              </a>
+              </span>
+
+              <!-- Paper PDF Link -->
+              <span class="link-block">
+                <a href="#" target="_blank"
+                class="external-link button is-normal is-rounded is-dark">
+                <span class="icon">
+                  <i class="fas fa-file-pdf"></i>
+                </span>
+                <span>Paper</span>
+              </a>
+              </span>
+
+              <!-- Hugging Face Link -->
+              <span class="link-block">
+                <a href="#" target="_blank"
+                class="external-link button is-normal is-rounded is-dark">
+                <span class="icon">
+                  &#x1F917;
+                </span>
+                <span>Hugging Face</span>
+              </a>
+              </span>
+
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======== Abstract ======== -->
+<section class="section hero is-light">
+  <div class="container is-max-desktop">
+    <div class="columns is-centered has-text-centered">
+      <div class="column is-four-fifths">
+        <h2 class="title is-3">Abstract</h2>
+        <div class="content has-text-justified">
+          <p>
+            Autoregressive video diffusion models support real-time synthesis but suffer from error accumulation and context loss over long horizons. We discover that attention heads in AR video diffusion transformers serve functionally distinct roles as <span class="head-type-local">local heads</span> for detail refinement, <span class="head-type-anchor">anchor heads</span> for structural stabilization, and <span class="head-type-memory">memory heads</span> for long-range context aggregation, yet existing methods treat them uniformly, leading to suboptimal KV cache allocation. We propose <strong>Head Forcing</strong>, a training-free framework that assigns each head type a tailored KV cache strategy: local and anchor heads retain only essential tokens, while memory heads employ a <em>hierarchical memory system</em> with dynamic episodic updates for long-range consistency. A head-wise RoPE re-encoding scheme further ensures positional encodings remain within the pretrained range. Without additional training, Head Forcing extends generation from <strong>5 seconds to minute-level duration</strong>, supports <strong>multi-prompt interactive synthesis</strong>, and consistently outperforms existing baselines.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======== Key Discovery Section ======== -->
+<section class="section">
+  <div class="container is-max-desktop">
+    <h2 class="title is-3 has-text-centered" style="font-weight: 900;">Key Discovery: Attention Head Heterogeneity</h2>
+
+    <p class="has-text-justified" style="font-size: 1.05rem; margin-bottom: 1.5rem;">
+      We discover that attention heads in AR video diffusion transformers serve <strong>functionally distinct roles</strong>,
+      yet existing methods treat them uniformly, leading to suboptimal KV cache allocation.
+      We identify <strong>three distinct head types</strong>:
+    </p>
+
+    <div class="columns is-centered" style="margin-bottom: 1rem;">
+      <div class="column is-one-third">
+        <div class="head-type-card">
+          <div class="card-icon">&#x1F50D;</div>
+          <div class="card-title"><span class="head-type-local">Local Heads</span></div>
+          <div class="card-desc">Focus on the current block and its immediate neighborhood for <strong>detail refinement</strong> and short-range motion continuity.</div>
+        </div>
+      </div>
+      <div class="column is-one-third">
+        <div class="head-type-card">
+          <div class="card-icon">&#x2693;</div>
+          <div class="card-title"><span class="head-type-anchor">Anchor Heads</span></div>
+          <div class="card-desc">Exhibit elevated first-frame attention, using the initial frame as a <strong>structural anchor</strong> to prevent visual collapse.</div>
+        </div>
+      </div>
+      <div class="column is-one-third">
+        <div class="head-type-card">
+          <div class="card-icon">&#x1F9E0;</div>
+          <div class="card-title"><span class="head-type-memory">Memory Heads</span></div>
+          <div class="card-desc">Attend broadly across the full context to capture narrative elements and sustain <strong>long-range memory</strong>.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Profiling figures -->
+    <div style="margin: 2rem 0; text-align: center;">
+      <div style="margin: 0 auto 1.8rem; max-width: 900px;">
+        <img src="static/images/head1.png" alt="Representative attention patterns for different attention heads" style="width: 100%; height: auto; border-radius: 8px; box-shadow: 0 4px 20px rgba(0,0,0,0.08);">
+        <p style="font-size: 0.9rem; color: #888; margin-top: 0.8rem; font-style: italic;">
+          Representative attention patterns for different attention heads.
+        </p>
+      </div>
+      <div style="margin: 0 auto; max-width: 900px;">
+        <img src="static/images/head2.png" alt="Attention proportion clustering" style="width: 100%; height: auto; border-radius: 8px; box-shadow: 0 4px 20px rgba(0,0,0,0.08);">
+        <p style="font-size: 0.9rem; color: #888; margin-top: 0.8rem; font-style: italic;">
+          Attention proportion for each head shows clear clustering into local, anchor, and memory heads.
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======== Method ======== -->
+<section class="section">
+  <div class="container is-max-desktop">
+    <div class="columns is-centered has-text-centered">
+      <div class="column is-full">
+        <h2 class="title is-3">Method</h2>
+        <div class="content has-text-justified">
+          <p>
+            Based on our head profiling analysis, we propose <strong>Head Forcing</strong>, a training-free, head-wise framework built on pretrained AR video DiTs. It assigns each attention head type a tailored KV cache strategy, enabling robust minute-level video generation and long-term consistent prompt-guided interactive generation.
+          </p>
+        </div>
+        
+        <div class="method-figure" style="margin: 2rem 0; text-align: center;">
+          <img src="static/images/pipeline.png" alt="Head Forcing Pipeline" style="width: 100%; height: auto; max-width: 100%;">
+        </div>
+        
+        <div class="content has-text-justified">
+          <div class="key-finding">
+            <div class="finding-icon">&#x1F50D;</div>
+            <div class="finding-text">
+              <strong>Local Heads</strong> retain only the nearest neighboring frame and the current block for detail synthesis and motion continuity, freeing cache budget for memory heads.
+            </div>
+          </div>
+
+          <div class="key-finding">
+            <div class="finding-icon">&#x2693;</div>
+            <div class="finding-text">
+              <strong>Anchor Heads</strong> preserve the first few latent frames alongside local tokens to stabilize generation, leveraging the distinctive statistics of the initial image.
+            </div>
+          </div>
+
+          <div class="key-finding">
+            <div class="finding-icon">&#x1F9E0;</div>
+            <div class="finding-text">
+              <strong>Memory Heads</strong> employ a hierarchical memory system with fast memory for immediate temporal neighborhood and episodic memory storing representative KV cache from distinct scenes with dynamic novelty-based updates.
+            </div>
+          </div>
+
+          <div class="key-finding">
+            <div class="finding-icon">&#x1F504;</div>
+            <div class="finding-text">
+              <strong>Head-wise RoPE Re-encoding</strong> assigns contiguous frame indices to each head's assembled key sequence, ensuring all temporal relative positions remain within the pretrained range regardless of generation length.
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======== Results Gallery ======== -->
+<section class="section hero is-light">
+  <div class="container is-max-desktop">
+    <h2 class="title is-3 has-text-centered" style="font-weight: 900;">Generation Results</h2>
+
+    <div class="content has-text-justified" style="margin-bottom: 1.5rem;">
+      <p style="font-size: 1.0rem;">
+        Head Forcing extends autoregressive video generation from <strong>5 seconds to minute-level duration</strong> without noticeable quality degradation. Below we showcase <span class="head-type-memory">single-prompt long video generation</span>, <span class="head-type-anchor">multi-prompt interactive video generation</span>, and <span class="head-type-local">ultra-long 5-minute generation</span> results.
+      </p>
+    </div>
+
+    <!-- Single-Prompt Long Generation -->
+    <h3 class="title is-5 has-text-centered" style="margin-bottom: 0.5rem; margin-top: 1.5rem;">Single-Prompt Long Video Generation (60s)</h3>
+    <p class="qual-section-subtitle">Hover on a video to view its prompt.</p>
+    <div style="display: flex; flex-direction: column; gap: 1.5rem; margin: 1rem 0 2rem;">
+      <div style="display: flex; gap: 1.5rem; flex-wrap: wrap;">
+        <div class="video-grid-item" style="flex: 1 1 calc(50% - 0.75rem); min-width: 280px;">
+          <video poster="" autoplay muted loop playsinline preload="metadata">
+            <source src="video4project/quality_single/quality_headforcing/quality_1.mp4" type="video/mp4">
+          </video>
+          <div class="video-prompt"><span class="prompt-icon">&#x1F4AC;</span> A close-up 3D animated scene of a short, fluffy monster kneeling beside a melting red candle, gazing at the flame with wonder and curiosity, soft fluffy fur lit by warm dramatic lighting in a cozy fireplace-lit room.</div>
+        </div>
+        <div class="video-grid-item" style="flex: 1 1 calc(50% - 0.75rem); min-width: 280px;">
+          <video poster="" autoplay muted loop playsinline preload="metadata">
+            <source src="video4project/quality_single/quality_headforcing/quality_2.mp4" type="video/mp4">
+          </video>
+          <div class="video-prompt"><span class="prompt-icon">&#x1F4AC;</span> A gritty, realistic photo of a middle-aged firefighter giving a thumbs-up in front of a partially collapsed burning building, weathered face showing determination amid flames, smoke, and emergency vehicles.</div>
+        </div>
+      </div>
+      <div style="display: flex; gap: 1.5rem; flex-wrap: wrap;">
+        <div class="video-grid-item" style="flex: 1 1 calc(50% - 0.75rem); min-width: 280px;">
+          <video poster="" autoplay muted loop playsinline preload="metadata">
+            <source src="video4project/quality_single/quality_headforcing/quality_3.mp4" type="video/mp4">
+          </video>
+          <div class="video-prompt"><span class="prompt-icon">&#x1F4AC;</span> A dynamic urban alleyway scene capturing a cyclone of broken glass swirling through the narrow space, glass pieces twirling and scattering in a dimly lit, graffiti-covered alley with motion blur.</div>
+        </div>
+        <div class="video-grid-item" style="flex: 1 1 calc(50% - 0.75rem); min-width: 280px;">
+          <video poster="" autoplay muted loop playsinline preload="metadata">
+            <source src="video4project/quality_single/quality_headforcing/quality_4.mp4" type="video/mp4">
+          </video>
+          <div class="video-prompt"><span class="prompt-icon">&#x1F4AC;</span> A nature photo of a family of orangutans along the Kinabatangan River in Borneo: a mother holding her baby tightly, a larger father nearby, all set against lush tropical rainforest reflected in the water.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Multi-Prompt Interactive Generation -->
+    <h3 class="title is-5 has-text-centered" style="margin-bottom: 0.5rem; margin-top: 2rem;">Multi-Prompt Interactive Generation (60s)</h3>
+    <p class="qual-section-subtitle">Each video is produced from six time-stamped sub-prompts that progressively guide the narrative.</p>
+    <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.5rem; margin: 1rem 0 2rem;">
+      <div>
+        <div class="video-grid-item">
+          <video poster="" autoplay muted loop playsinline preload="metadata">
+            <source src="video4project/quality_multi/headforcing_quality/quality_1.mp4" type="video/mp4">
+          </video>
+        </div>
+        <div class="multi-prompt-display">
+          <span class="prompt-stage"><span class="stage-tag">0&ndash;10s</span>A young wizard with a pointed hat and sparkling robe practices magic in an ancient stone-walled chamber, levitating objects with his wooden wand.</span>
+          <span class="prompt-stage"><span class="stage-tag">10&ndash;20s</span>A small green-winged dragon flies in through a high window and lands on his shoulder. The wizard looks surprised but pleased.</span>
+          <span class="prompt-stage"><span class="stage-tag">20&ndash;30s</span>The wizard points his wand at a dusty book while the dragon puffs smoke, causing the book to flip open.</span>
+          <span class="prompt-stage"><span class="stage-tag">30&ndash;40s</span>The dragon sneezes a shower of harmless sparks onto the floating objects; the wizard pats its head affectionately.</span>
+          <span class="prompt-stage"><span class="stage-tag">40&ndash;50s</span>The wizard chants while the dragon flaps its wings, forming a swirling ball of light between them.</span>
+          <span class="prompt-stage"><span class="stage-tag">50&ndash;60s</span>The ball of light floats to the ceiling and bursts into magical stars; they share a triumphant smile.</span>
+        </div>
+      </div>
+      <div>
+        <div class="video-grid-item">
+          <video poster="" autoplay muted loop playsinline preload="metadata">
+            <source src="video4project/quality_multi/headforcing_quality/quality_2.mp4" type="video/mp4">
+          </video>
+        </div>
+        <div class="multi-prompt-display">
+          <span class="prompt-stage"><span class="stage-tag">0&ndash;10s</span>A female chef in a white toque meticulously plates a dish in a busy, stainless-steel restaurant kitchen, placing a microgreen with tweezers.</span>
+          <span class="prompt-stage"><span class="stage-tag">10&ndash;20s</span>A famous food critic with a stern expression and a notepad walks in from the dining room. The chef looks up, anxious.</span>
+          <span class="prompt-stage"><span class="stage-tag">20&ndash;30s</span>She explains the dish while he listens intently, scrutinizing every detail on the plate.</span>
+          <span class="prompt-stage"><span class="stage-tag">30&ndash;40s</span>The critic takes a small bite, chews thoughtfully, his expression unreadable.</span>
+          <span class="prompt-stage"><span class="stage-tag">40&ndash;50s</span>His expression softens into a smile; he makes a note and gives her a respectful nod of approval.</span>
+          <span class="prompt-stage"><span class="stage-tag">50&ndash;60s</span>They shake hands; he says complimentary words before turning to leave and she beams with pride.</span>
+        </div>
+      </div>
+      <div>
+        <div class="video-grid-item">
+          <video poster="" autoplay muted loop playsinline preload="metadata">
+            <source src="video4project/quality_multi/headforcing_quality/quality_3.mp4" type="video/mp4">
+          </video>
+        </div>
+        <div class="multi-prompt-display">
+          <span class="prompt-stage"><span class="stage-tag">0&ndash;10s</span>A cartoon mouse with large ears and overalls is stacking cheese blocks to build a castle on a brightly colored kitchen floor.</span>
+          <span class="prompt-stage"><span class="stage-tag">10&ndash;20s</span>A sleek cartoon cat with a mischievous grin peeks around the corner of the kitchen counter, eyeing the castle.</span>
+          <span class="prompt-stage"><span class="stage-tag">20&ndash;30s</span>The mouse stands defensively in front of his castle as the cat saunters closer, licking its lips.</span>
+          <span class="prompt-stage"><span class="stage-tag">30&ndash;40s</span>The mouse bravely squeaks at the cat, who simply smirks and raises a paw.</span>
+          <span class="prompt-stage"><span class="stage-tag">40&ndash;50s</span>The cat gently places a final tiny block of cheese atop the castle, completing it. The mouse opens its eyes in shock.</span>
+          <span class="prompt-stage"><span class="stage-tag">50&ndash;60s</span>Mouse and cat sit side-by-side admiring the castle; the cat winks and the mouse offers it a piece of cheese.</span>
+        </div>
+      </div>
+      <div>
+        <div class="video-grid-item">
+          <video poster="" autoplay muted loop playsinline preload="metadata">
+            <source src="video4project/quality_multi/headforcing_quality/quality_4.mp4" type="video/mp4">
+          </video>
+        </div>
+        <div class="multi-prompt-display">
+          <span class="prompt-stage"><span class="stage-tag">0&ndash;10s</span>An explorer in khaki clothing hacks through thick jungle vines with a machete; ancient stone ruins are partially visible.</span>
+          <span class="prompt-stage"><span class="stage-tag">10&ndash;20s</span>He uncovers a hidden temple entrance; a large moss-covered statue of a jaguar guardian stands beside it.</span>
+          <span class="prompt-stage"><span class="stage-tag">20&ndash;30s</span>The statue's eyes begin to glow green and it slowly turns its head toward the explorer.</span>
+          <span class="prompt-stage"><span class="stage-tag">30&ndash;40s</span>The explorer cautiously approaches; the statue gestures toward the temple, as if granting permission.</span>
+          <span class="prompt-stage"><span class="stage-tag">40&ndash;50s</span>The explorer gives a respectful nod and bravely steps into the dark entrance of the temple.</span>
+          <span class="prompt-stage"><span class="stage-tag">50&ndash;60s</span>The statue returns to its original pose, eyes no longer glowing; once again a silent moss-covered sentinel.</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Ultra-Long Generation -->
+    <h3 class="title is-5 has-text-centered" style="margin-bottom: 0.5rem; margin-top: 2rem;">Ultra-Long Generation (5 Minutes)</h3>
+    <p class="qual-section-subtitle">Head Forcing scales beyond 60s and produces coherent <strong>5-minute</strong> generations from a single prompt with stable subject identity and consistent style.</p>
+    <div class="ultralong-showcase">
+      <div style="text-align: center;">
+        <span class="ultralong-badge">&#x23F1; 5 min &middot; single-prompt</span>
+      </div>
+      <video poster="" controls muted loop playsinline preload="metadata">
+        <source src="video4project/quality_ultralong/5min.mp4" type="video/mp4">
+      </video>
+      <div class="qual-prompt" style="margin-top: 1rem;">
+        <span class="prompt-label">Prompt:</span> A vibrant and whimsical digital illustration in a cartoon style, depicting a giant humanoid figure composed of fluffy blue cotton candy. The humanoid stomps its feet on the ground and roars toward the clear blue sky, with expressive eyes and a mischievous smile, arms and legs made of swirling cotton candy &mdash; a dynamic, full-body shot from a slightly elevated angle.
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======== Comparisons ======== -->
+<section class="section">
+  <div class="container is-max-desktop">
+    <div class="columns is-centered has-text-centered">
+      <div class="column is-full">
+        <h2 class="title is-3" style="font-weight: 900;">Comparisons</h2>
+
+        <div class="content has-text-justified" style="margin: 1rem 0;">
+          <p style="font-size: 1.0rem;">
+            Compared to both training-based methods (Rolling Forcing, LongLive, CausVid, Self Forcing) and training-free methods (Deep Forcing, Infinity-RoPE), Head Forcing consistently outperforms across nearly all VBench metrics while maintaining comparable throughput. We provide both <strong>qualitative</strong> side-by-side comparisons and <strong>quantitative</strong> VBench evaluations below.
+          </p>
+        </div>
+
+        <!-- ===== Qualitative Comparison: Single-Prompt ===== -->
+        <h4 class="title is-4 qual-section-title">Qualitative Comparison &middot; Single-Prompt (60s)</h4>
+        <p class="qual-section-subtitle">Click an example to switch the prompt and the corresponding 7-method side-by-side comparison.</p>
+
+        <div id="single-prompt-comparison">
+          <div class="qual-tabs">
+            <div class="qual-tab is-active" data-example="1">Example 1</div>
+            <div class="qual-tab" data-example="2">Example 2</div>
+            <div class="qual-tab" data-example="3">Example 3</div>
+            <div class="qual-tab" data-example="4">Example 4</div>
+          </div>
+
+          <!-- Example 1: concert singer -->
+          <div class="qual-example is-active" data-example="1">
+            <div class="qual-prompt">
+              <span class="prompt-label">Prompt:</span> A vibrant concert stage scene featuring a woman in the spotlight, singing passionately. She stands confidently with a microphone, wearing a stylish form-fitting black dress with silver embroidery. Bright backlighting creates a dramatic silhouette, with colorful stage lights and blurred event banners behind her. Dynamic medium shot from a slightly elevated angle.
+            </div>
+            <div class="qual-grid qual-grid-single">
+              <div class="qual-method"><video muted loop playsinline preload="none"><source src="video4project/quality_single/quality_comparison/1/causvid.mp4" type="video/mp4"></video><div class="qual-method-label">CausVid</div></div>
+              <div class="qual-method"><video muted loop playsinline preload="none"><source src="video4project/quality_single/quality_comparison/1/self_forcing.mp4" type="video/mp4"></video><div class="qual-method-label">Self Forcing</div></div>
+              <div class="qual-method"><video muted loop playsinline preload="none"><source src="video4project/quality_single/quality_comparison/1/rolling_forcing.mp4" type="video/mp4"></video><div class="qual-method-label">Rolling Forcing</div></div>
+              <div class="qual-method"><video muted loop playsinline preload="none"><source src="video4project/quality_single/quality_comparison/1/deepforicng.mp4" type="video/mp4"></video><div class="qual-method-label">Deep Forcing</div></div>
+              <div class="qual-method"><video muted loop playsinline preload="none"><source src="video4project/quality_single/quality_comparison/1/infinity-rope.mp4" type="video/mp4"></video><div class="qual-method-label">Infinity-RoPE</div></div>
+              <div class="qual-method"><video muted loop playsinline preload="none"><source src="video4project/quality_single/quality_comparison/1/longlive.mp4" type="video/mp4"></video><div class="qual-method-label">LongLive</div></div>
+              <div class="qual-method is-ours"><video muted loop playsinline preload="none"><source src="video4project/quality_single/quality_comparison/1/ours.mp4" type="video/mp4"></video><div class="qual-method-label">Head Forcing (Ours)</div></div>
+            </div>
+          </div>
+
+          <!-- Example 2: pirate ships in coffee -->
+          <div class="qual-example" data-example="2">
+            <div class="qual-prompt">
+              <span class="prompt-label">Prompt:</span> A photorealistic close-up of two pirate ships battling each other as they sail inside a steaming cup of coffee. The ships are intricately detailed with wooden planks, flapping sails and cannons; pirate crews brandish swords and pistols. Coffee foam creates a frothy turbulent sea with realistic ripples. The camera is slightly elevated, capturing the intense action from above.
+            </div>
+            <div class="qual-grid qual-grid-single">
+              <div class="qual-method"><video muted loop playsinline preload="none"><source src="video4project/quality_single/quality_comparison/2/causvid.mp4" type="video/mp4"></video><div class="qual-method-label">CausVid</div></div>
+              <div class="qual-method"><video muted loop playsinline preload="none"><source src="video4project/quality_single/quality_comparison/2/self_forcing.mp4" type="video/mp4"></video><div class="qual-method-label">Self Forcing</div></div>
+              <div class="qual-method"><video muted loop playsinline preload="none"><source src="video4project/quality_single/quality_comparison/2/rolling_forcing.mp4" type="video/mp4"></video><div class="qual-method-label">Rolling Forcing</div></div>
+              <div class="qual-method"><video muted loop playsinline preload="none"><source src="video4project/quality_single/quality_comparison/2/deepforcing.mp4" type="video/mp4"></video><div class="qual-method-label">Deep Forcing</div></div>
+              <div class="qual-method"><video muted loop playsinline preload="none"><source src="video4project/quality_single/quality_comparison/2/infinity-rope.mp4" type="video/mp4"></video><div class="qual-method-label">Infinity-RoPE</div></div>
+              <div class="qual-method"><video muted loop playsinline preload="none"><source src="video4project/quality_single/quality_comparison/2/longlive.mp4" type="video/mp4"></video><div class="qual-method-label">LongLive</div></div>
+              <div class="qual-method is-ours"><video muted loop playsinline preload="none"><source src="video4project/quality_single/quality_comparison/2/ours.mp4" type="video/mp4"></video><div class="qual-method-label">Head Forcing (Ours)</div></div>
+            </div>
+          </div>
+
+          <!-- Example 3: cotton candy giant -->
+          <div class="qual-example" data-example="3">
+            <div class="qual-prompt">
+              <span class="prompt-label">Prompt:</span> A vibrant and whimsical digital illustration in a cartoon style, depicting a giant humanoid figure composed of fluffy blue cotton candy.
+            </div>
+            <div class="qual-grid qual-grid-single">
+              <div class="qual-method"><video muted loop playsinline preload="none"><source src="video4project/quality_single/quality_comparison/3/causvid.mp4" type="video/mp4"></video><div class="qual-method-label">CausVid</div></div>
+              <div class="qual-method"><video muted loop playsinline preload="none"><source src="video4project/quality_single/quality_comparison/3/self_forcing.mp4" type="video/mp4"></video><div class="qual-method-label">Self Forcing</div></div>
+              <div class="qual-method"><video muted loop playsinline preload="none"><source src="video4project/quality_single/quality_comparison/3/rolling_forcing.mp4" type="video/mp4"></video><div class="qual-method-label">Rolling Forcing</div></div>
+              <div class="qual-method"><video muted loop playsinline preload="none"><source src="video4project/quality_single/quality_comparison/3/deepforcing.mp4" type="video/mp4"></video><div class="qual-method-label">Deep Forcing</div></div>
+              <div class="qual-method"><video muted loop playsinline preload="none"><source src="video4project/quality_single/quality_comparison/3/infinity-rope.mp4" type="video/mp4"></video><div class="qual-method-label">Infinity-RoPE</div></div>
+              <div class="qual-method"><video muted loop playsinline preload="none"><source src="video4project/quality_single/quality_comparison/3/Longlive.mp4" type="video/mp4"></video><div class="qual-method-label">LongLive</div></div>
+              <div class="qual-method is-ours"><video muted loop playsinline preload="none"><source src="video4project/quality_single/quality_comparison/3/ours.mp4" type="video/mp4"></video><div class="qual-method-label">Head Forcing (Ours)</div></div>
+            </div>
+          </div>
+
+          <!-- Example 4: wooly mammoths -->
+          <div class="qual-example" data-example="4">
+            <div class="qual-prompt">
+              <span class="prompt-label">Prompt:</span> A stunning mid-afternoon landscape photograph with a low camera angle, showcasing several giant wooly mammoths treading through a snowy meadow. Their long wooly fur billows in the brisk wind. Snow-covered trees and dramatic snow-capped mountains loom in the distance; wispy clouds and a high sun cast a warm glow over the scene.
+            </div>
+            <div class="qual-grid qual-grid-single">
+              <div class="qual-method"><video muted loop playsinline preload="none"><source src="video4project/quality_single/quality_comparison/4/causvid.mp4" type="video/mp4"></video><div class="qual-method-label">CausVid</div></div>
+              <div class="qual-method"><video muted loop playsinline preload="none"><source src="video4project/quality_single/quality_comparison/4/self_forcing.mp4" type="video/mp4"></video><div class="qual-method-label">Self Forcing</div></div>
+              <div class="qual-method"><video muted loop playsinline preload="none"><source src="video4project/quality_single/quality_comparison/4/rolling_forcing.mp4" type="video/mp4"></video><div class="qual-method-label">Rolling Forcing</div></div>
+              <div class="qual-method"><video muted loop playsinline preload="none"><source src="video4project/quality_single/quality_comparison/4/deep_forcing.mp4" type="video/mp4"></video><div class="qual-method-label">Deep Forcing</div></div>
+              <div class="qual-method"><video muted loop playsinline preload="none"><source src="video4project/quality_single/quality_comparison/4/infinity_rope.mp4" type="video/mp4"></video><div class="qual-method-label">Infinity-RoPE</div></div>
+              <div class="qual-method"><video muted loop playsinline preload="none"><source src="video4project/quality_single/quality_comparison/4/longlive.mp4" type="video/mp4"></video><div class="qual-method-label">LongLive</div></div>
+              <div class="qual-method is-ours"><video muted loop playsinline preload="none"><source src="video4project/quality_single/quality_comparison/4/ours.mp4" type="video/mp4"></video><div class="qual-method-label">Head Forcing (Ours)</div></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===== Qualitative Comparison: Multi-Prompt ===== -->
+        <h4 class="title is-4 qual-section-title">Qualitative Comparison &middot; Multi-Prompt (60s)</h4>
+        <p class="qual-section-subtitle">Each example is driven by six time-stamped sub-prompts. We compare against the strongest baselines.</p>
+
+        <div id="multi-prompt-comparison">
+          <div class="qual-tabs">
+            <div class="qual-tab is-active" data-example="1">Example 1</div>
+            <div class="qual-tab" data-example="2">Example 2</div>
+            <div class="qual-tab" data-example="3">Example 3</div>
+            <div class="qual-tab" data-example="4">Example 4</div>
+          </div>
+
+          <!-- Example 1: painter + art critic -->
+          <div class="qual-example is-active" data-example="1">
+            <div class="multi-prompt-display" style="margin-bottom: 1rem;">
+              <span class="prompt-stage"><span class="stage-tag">0&ndash;10s</span>A painter in a white apron works on a large, abstract canvas in a bright, sunlit art studio &mdash; the canvas is a swirl of blue and green.</span>
+              <span class="prompt-stage"><span class="stage-tag">10&ndash;20s</span>A renowned elderly art critic with a cane enters the studio and begins to inspect the work silently.</span>
+              <span class="prompt-stage"><span class="stage-tag">20&ndash;30s</span>The painter explains her vision while the critic listens without expression.</span>
+              <span class="prompt-stage"><span class="stage-tag">30&ndash;40s</span>The critic leans in close to the canvas to examine a single brushstroke; the studio is silent.</span>
+              <span class="prompt-stage"><span class="stage-tag">40&ndash;50s</span>He breaks into a rare smile and declares the work a masterpiece of modern expression.</span>
+              <span class="prompt-stage"><span class="stage-tag">50&ndash;60s</span>The painter and critic share a glass of wine; he offers to sponsor her next exhibition.</span>
+            </div>
+            <div class="qual-grid qual-grid-multi">
+              <div class="qual-method"><video muted loop playsinline preload="none"><source src="video4project/quality_multi/quality_comaprison/1/self_forcing.mp4" type="video/mp4"></video><div class="qual-method-label">Self Forcing</div></div>
+              <div class="qual-method"><video muted loop playsinline preload="none"><source src="video4project/quality_multi/quality_comaprison/1/infinity_rope.mp4" type="video/mp4"></video><div class="qual-method-label">Infinity-RoPE</div></div>
+              <div class="qual-method"><video muted loop playsinline preload="none"><source src="video4project/quality_multi/quality_comaprison/1/longlive.mp4" type="video/mp4"></video><div class="qual-method-label">LongLive</div></div>
+              <div class="qual-method is-ours"><video muted loop playsinline preload="none"><source src="video4project/quality_multi/quality_comaprison/1/ours.mp4" type="video/mp4"></video><div class="qual-method-label">Head Forcing (Ours)</div></div>
+            </div>
+          </div>
+
+          <!-- Example 2: casino poker -->
+          <div class="qual-example" data-example="2">
+            <div class="multi-prompt-display" style="margin-bottom: 1rem;">
+              <span class="prompt-stage"><span class="stage-tag">0&ndash;10s</span>A male player in his late 30s in a fitted navy blazer sits at a well-lit poker table, gripping his hole cards with a tense expression.</span>
+              <span class="prompt-stage"><span class="stage-tag">10&ndash;20s</span>He flicks his cards onto the felt and leans back with arms spread wide in celebration.</span>
+              <span class="prompt-stage"><span class="stage-tag">20&ndash;30s</span>He reveals the winning hand; a nearby patron claps and cheers, amplifying the festive atmosphere.</span>
+              <span class="prompt-stage"><span class="stage-tag">30&ndash;40s</span>He sits upright and methodically arranges the stacks of multicolored chips in front of him.</span>
+              <span class="prompt-stage"><span class="stage-tag">40&ndash;50s</span>He glances over his chips and breaks into a proud, self-assured smile.</span>
+              <span class="prompt-stage"><span class="stage-tag">50&ndash;60s</span>He shares a celebratory high-five with a nearby patron as laughter and cheers ripple around the table.</span>
+            </div>
+            <div class="qual-grid qual-grid-multi">
+              <div class="qual-method"><video muted loop playsinline preload="none"><source src="video4project/quality_multi/quality_comaprison/2/self_forcing.mp4" type="video/mp4"></video><div class="qual-method-label">Self Forcing</div></div>
+              <div class="qual-method"><video muted loop playsinline preload="none"><source src="video4project/quality_multi/quality_comaprison/2/infinity_rope.mp4" type="video/mp4"></video><div class="qual-method-label">Infinity-RoPE</div></div>
+              <div class="qual-method"><video muted loop playsinline preload="none"><source src="video4project/quality_multi/quality_comaprison/2/longlive.mp4" type="video/mp4"></video><div class="qual-method-label">LongLive</div></div>
+              <div class="qual-method is-ours"><video muted loop playsinline preload="none"><source src="video4project/quality_multi/quality_comaprison/2/ours.mp4" type="video/mp4"></video><div class="qual-method-label">Head Forcing (Ours)</div></div>
+            </div>
+          </div>
+
+          <!-- Example 3: programmer + robot -->
+          <div class="qual-example" data-example="3">
+            <div class="multi-prompt-display" style="margin-bottom: 1rem;">
+              <span class="prompt-stage"><span class="stage-tag">0&ndash;10s</span>A tired programmer codes intensely on a laptop in a dark, messy apartment late at night; multiple empty coffee mugs sit on the desk.</span>
+              <span class="prompt-stage"><span class="stage-tag">10&ndash;20s</span>A friendly bin-shaped robot assistant glides into the room holding a fresh, steaming cup of coffee.</span>
+              <span class="prompt-stage"><span class="stage-tag">20&ndash;30s</span>The programmer takes the coffee with a grateful smile; the robot's digital eyes form a happy expression.</span>
+              <span class="prompt-stage"><span class="stage-tag">30&ndash;40s</span>The programmer sips the coffee while the robot gently tidies up the empty mugs on the desk.</span>
+              <span class="prompt-stage"><span class="stage-tag">40&ndash;50s</span>The two share a silent moment of companionship; the programmer returns to coding, re-energized.</span>
+              <span class="prompt-stage"><span class="stage-tag">50&ndash;60s</span>The programmer finishes the code and leans back; the robot gives an encouraging pat on the shoulder.</span>
+            </div>
+            <div class="qual-grid qual-grid-multi">
+              <div class="qual-method"><video muted loop playsinline preload="none"><source src="video4project/quality_multi/quality_comaprison/3/self_forcing.mp4" type="video/mp4"></video><div class="qual-method-label">Self Forcing</div></div>
+              <div class="qual-method"><video muted loop playsinline preload="none"><source src="video4project/quality_multi/quality_comaprison/3/infinity_rope.mp4" type="video/mp4"></video><div class="qual-method-label">Infinity-RoPE</div></div>
+              <div class="qual-method"><video muted loop playsinline preload="none"><source src="video4project/quality_multi/quality_comaprison/3/longlive.mp4" type="video/mp4"></video><div class="qual-method-label">LongLive</div></div>
+              <div class="qual-method is-ours"><video muted loop playsinline preload="none"><source src="video4project/quality_multi/quality_comaprison/3/ours.mp4" type="video/mp4"></video><div class="qual-method-label">Head Forcing (Ours)</div></div>
+            </div>
+          </div>
+
+          <!-- Example 4: running boy -->
+          <div class="qual-example" data-example="4">
+            <div class="multi-prompt-display" style="margin-bottom: 1rem;">
+              <span class="prompt-stage"><span class="stage-tag">0&ndash;10s</span>A little boy in a blue T-shirt stands on a lush green lawn, arms relaxed at his sides, smiling at the camera.</span>
+              <span class="prompt-stage"><span class="stage-tag">10&ndash;20s</span>He starts to step forward, lightly running with arms swinging naturally; the grass and blue sky remain unchanged.</span>
+              <span class="prompt-stage"><span class="stage-tag">20&ndash;30s</span>He runs faster, leaning slightly forward, feet lightly off the ground.</span>
+              <span class="prompt-stage"><span class="stage-tag">30&ndash;40s</span>He jumps into the air with knees bent, arms raised in a light jump.</span>
+              <span class="prompt-stage"><span class="stage-tag">40&ndash;50s</span>He lands and continues running forward, arms swinging naturally, smiling.</span>
+              <span class="prompt-stage"><span class="stage-tag">50&ndash;60s</span>He stops, hands on hips with a smile, body leaning slightly forward in sunlight on the grass.</span>
+            </div>
+            <div class="qual-grid qual-grid-multi">
+              <div class="qual-method"><video muted loop playsinline preload="none"><source src="video4project/quality_multi/quality_comaprison/4/self_forcing.mp4" type="video/mp4"></video><div class="qual-method-label">Self Forcing</div></div>
+              <div class="qual-method"><video muted loop playsinline preload="none"><source src="video4project/quality_multi/quality_comaprison/4/infinity_rope.mp4" type="video/mp4"></video><div class="qual-method-label">Infinity-RoPE</div></div>
+              <div class="qual-method"><video muted loop playsinline preload="none"><source src="video4project/quality_multi/quality_comaprison/4/longlive.mp4" type="video/mp4"></video><div class="qual-method-label">LongLive</div></div>
+              <div class="qual-method is-ours"><video muted loop playsinline preload="none"><source src="video4project/quality_multi/quality_comaprison/4/ours.mp4" type="video/mp4"></video><div class="qual-method-label">Head Forcing (Ours)</div></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Quantitative Results Table - 30s -->
+        <h4 class="title is-4 qual-section-title">Quantitative Results on Long Video Generation</h4>
+        <div style="overflow-x: auto;">
+        <table class="results-table">
+          <thead>
+            <tr>
+              <th>Model</th>
+              <th>Dynamic Degree &uarr;</th>
+              <th>Motion Smoothness &uarr;</th>
+              <th>Temporal Flickering &uarr;</th>
+              <th>Imaging Quality &uarr;</th>
+              <th>Aesthetic Quality &uarr;</th>
+              <th>Subject Consistency &uarr;</th>
+              <th>Background Consistency &uarr;</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td colspan="8" class="section-header" style="text-align:left; padding-left:1rem; font-weight:700; background:#f0f0f0; color:#555;">Training-based &middot; 30 seconds</td></tr>
+            <tr>
+              <td>Rolling Forcing</td><td>33.92</td><td>98.80</td><td>98.62</td><td>70.21</td><td>61.26</td><td>98.12</td><td>97.01</td>
+            </tr>
+            <tr>
+              <td>LongLive</td><td>40.72</td><td>98.83</td><td>98.80</td><td>69.22</td><td>61.44</td><td>97.97</td><td>97.15</td>
+            </tr>
+            <tr>
+              <td>CausVid</td><td>32.21</td><td>98.21</td><td>98.47</td><td>65.78</td><td>59.87</td><td>97.64</td><td>96.84</td>
+            </tr>
+            <tr>
+              <td>Self Forcing</td><td>35.22</td><td>98.42</td><td>98.58</td><td>68.24</td><td>60.16</td><td>97.62</td><td>96.77</td>
+            </tr>
+            <tr><td colspan="8" class="section-header" style="text-align:left; padding-left:1rem; font-weight:700; background:#f0f0f0; color:#555;">Training-free &middot; 30 seconds</td></tr>
+            <tr>
+              <td>Deep Forcing</td><td>36.42</td><td>98.31</td><td>98.59</td><td>69.33</td><td>60.70</td><td>97.85</td><td>96.95</td>
+            </tr>
+            <tr>
+              <td>Infinity-RoPE</td><td>38.27</td><td>98.64</td><td>98.79</td><td>69.16</td><td>60.82</td><td>97.77</td><td>97.06</td>
+            </tr>
+            <tr class="ours-row">
+              <td><strong>Head Forcing (Ours)</strong></td>
+              <td class="best-score">42.14</td>
+              <td>98.76</td>
+              <td>98.78</td>
+              <td class="best-score">70.30</td>
+              <td class="best-score">61.68</td>
+              <td class="best-score">98.07</td>
+              <td class="best-score">97.08</td>
+            </tr>
+            <tr><td colspan="8" class="section-header" style="text-align:left; padding-left:1rem; font-weight:700; background:#f0f0f0; color:#555;">Training-based &middot; 60 seconds</td></tr>
+            <tr>
+              <td>Rolling Forcing</td><td>32.86</td><td>98.69</td><td>98.57</td><td>70.09</td><td>60.97</td><td>97.87</td><td>96.87</td>
+            </tr>
+            <tr>
+              <td>LongLive</td><td>40.29</td><td>98.75</td><td>98.70</td><td>69.08</td><td>61.11</td><td>97.72</td><td>96.92</td>
+            </tr>
+            <tr>
+              <td>CausVid</td><td>31.08</td><td>98.26</td><td>98.49</td><td>65.36</td><td>59.32</td><td>97.53</td><td>96.66</td>
+            </tr>
+            <tr>
+              <td>Self Forcing</td><td>31.92</td><td>98.21</td><td>98.56</td><td>67.33</td><td>57.17</td><td>97.32</td><td>96.53</td>
+            </tr>
+            <tr><td colspan="8" class="section-header" style="text-align:left; padding-left:1rem; font-weight:700; background:#f0f0f0; color:#555;">Training-free &middot; 60 seconds</td></tr>
+            <tr>
+              <td>Deep Forcing</td><td>35.75</td><td>98.38</td><td>98.63</td><td>68.93</td><td>60.39</td><td>97.70</td><td>96.82</td>
+            </tr>
+            <tr>
+              <td>Infinity-RoPE</td><td>37.19</td><td>98.49</td><td>98.61</td><td>68.68</td><td>59.65</td><td>97.73</td><td>96.88</td>
+            </tr>
+            <tr class="ours-row">
+              <td><strong>Head Forcing (Ours)</strong></td>
+              <td class="best-score">41.37</td>
+              <td class="best-score">98.67</td>
+              <td class="best-score">98.72</td>
+              <td class="best-score">69.27</td>
+              <td class="best-score">61.36</td>
+              <td class="best-score">97.81</td>
+              <td>96.90</td>
+            </tr>
+          </tbody>
+        </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======== Ablation ======== -->
+<section class="section hero is-light">
+  <div class="container is-max-desktop">
+    <div class="columns is-centered has-text-centered">
+      <div class="column is-full">
+        <h2 class="title is-3" style="font-weight: 900;">Ablation Studies</h2>
+        
+        <div class="content has-text-justified">
+          <p style="font-size: 1.0rem; margin-bottom: 1rem;">
+            We conduct ablation studies on 60s generation to evaluate each component's contribution.
+            <strong>Head-wise KV cache allocation</strong> (HW) prunes irrelevant context from local and anchor heads while giving memory heads larger context windows.
+            <strong>Hierarchical memory</strong> (HM) replaces sliding windows with fast + episodic memory for long-range consistency.
+            <strong>RoPE re-encoding</strong> keeps positional encodings within the pretrained range for temporal stability.
+          </p>
+        </div>
+
+        <div style="overflow-x: auto;">
+        <table class="results-table">
+          <thead>
+            <tr>
+              <th>Configuration</th>
+              <th>HW</th>
+              <th>HM</th>
+              <th>RoPE</th>
+              <th>Dynamic Degree &uarr;</th>
+              <th>Motion Smoothness &uarr;</th>
+              <th>Subject Consistency &uarr;</th>
+              <th>Imaging Quality &uarr;</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>(A) Baseline</td><td>&#x2717;</td><td>&#x2717;</td><td>&#x2717;</td>
+              <td>31.92</td><td>98.42</td><td>97.62</td><td>67.33</td>
+            </tr>
+            <tr>
+              <td>(B) + HW</td><td>&#x2713;</td><td>&#x2717;</td><td>&#x2717;</td>
+              <td>37.22</td><td>98.49</td><td>97.65</td><td>68.14</td>
+            </tr>
+            <tr>
+              <td>(C) + HM</td><td>&#x2713;</td><td>&#x2713;</td><td>&#x2717;</td>
+              <td>39.09</td><td>98.54</td><td>97.73</td><td>68.93</td>
+            </tr>
+            <tr class="ours-row">
+              <td><strong>(D) Full (Ours)</strong></td><td>&#x2713;</td><td>&#x2713;</td><td>&#x2713;</td>
+              <td class="best-score">41.37</td>
+              <td class="best-score">98.69</td>
+              <td class="best-score">97.81</td>
+              <td class="best-score">69.27</td>
+            </tr>
+          </tbody>
+        </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======== BibTeX ======== -->
+<section class="section bibtex-section" id="BibTeX">
+  <div class="container is-max-desktop content">
+    <h2 class="title">BibTeX</h2>
+    <pre><code>@inproceedings{tian2026headforcing,
+  title     = {Head Forcing: Long Autoregressive Video Generation
+               via Head Heterogeneity},
+  author    = {Jiahao Tian and Yiwei Wang and Gang Yu and Chi Zhang},
+  booktitle = {arXiv preprint},
+  year      = {2026}
+}</code></pre>
+  </div>
+</section>
+
+<!-- ======== Footer ======== -->
+<footer class="footer">
+  <div class="container">
+    <div class="columns is-centered">
+      <div class="column is-8">
+        <div class="content">
+          <p>
+            This page was built using the <a href="https://github.com/eliahuhorwitz/Academic-project-page-template" target="_blank">Academic Project Page Template</a>.
+            <br>This website is licensed under a <a rel="license" href="http://creativecommons.org/licenses/by-sa/4.0/" target="_blank">Creative Commons Attribution-ShareAlike 4.0 International License</a>.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>
